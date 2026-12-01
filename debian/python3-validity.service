@@ -1,6 +1,10 @@
 [Unit]
 Description=python-validity driver dbus service
 After=open-fprintd.service
+# validity-suspend.service creates this before sleep and validity-resume.service removes it after
+# wake. While it exists, starts (such as the sensor's udev rule reacting to the USB reset when the
+# driver exits) do nothing, so the driver stays stopped across sleep.
+ConditionPathExists=!/run/python-validity/sleeping
 
 [Service]
 Type=simple

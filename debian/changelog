@@ -1,3 +1,30 @@
+python-validity (0.15~ppa2+cancelfix7) noble; urgency=medium
+
+  * validity-resume: wait 2 s for the sensor only if it had to stop a
+    driver. Normally validity-suspend already stopped it, so the driver now
+    starts about 2 s sooner after wake
+
+ -- nacos82 <333503338+nacos82@users.noreply.github.com>  Tue, 01 Dec 2026 21:06:22 +0200
+
+python-validity (0.15~ppa2+cancelfix6) noble; urgency=medium
+
+  * Block driver starts while the system sleeps, with a flag file in
+    /run/python-validity: stopping the driver resets the sensor on USB, and
+    the udev rule's start cancelled validity-suspend's stop, so a driver
+    started just before sleep. validity-resume now stops any running driver,
+    then removes the flag and starts it once
+
+ -- nacos82 <333503338+nacos82@users.noreply.github.com>  Tue, 01 Dec 2026 20:45:14 +0200
+
+python-validity (0.15~ppa2+cancelfix5) noble; urgency=medium
+
+  * Add validity-suspend.service, which stops the driver before sleep. A
+    driver left running holds a dead USB handle at wake, and the lock
+    screen's fingerprint login could reach it before validity-resume
+    replaced it, leaving only the password prompt
+
+ -- nacos82 <333503338+nacos82@users.noreply.github.com>  Thu, 26 Nov 2026 12:42:10 +0200
+
 python-validity (0.15~ppa2+cancelfix4) noble; urgency=medium
 
   * Keep pam_fprintd out of GDM's gdm-password conversation, so it doesn't

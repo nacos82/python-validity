@@ -4,15 +4,20 @@ After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate
 
 [Service]
 Type=oneshot
-# Stop the driver first: it holds a dead USB handle after resume.
-# The sensor's udev rule also starts the driver as the sensor reappears on USB. That start can
-# cancel this unit's stop job, leaving the pre-suspend driver running, or it can already have
-# replaced it with a fresh driver that the lock screen is using. So stop only a driver that
-# started before the system went to sleep (compared on the monotonic clock), and retry the stop
-# while one is still running. $$ is systemd's escape for a literal $.
-ExecStart=/bin/sh -c 's=$$(systemctl show -P ActiveEnterTimestampMonotonic sleep.target); for i in 1 2 3 4 5 6 7 8 9 10; do pid=$$(systemctl show -P MainPID python3-validity.service); t=$$(systemctl show -P ExecMainStartTimestampMonotonic python3-validity.service); if [ "$$pid" = 0 ] || [ "$$t" -gt "$$s" ]; then exit 0; fi; systemctl stop python3-validity.service; sleep 1; done; exit 1'
-ExecStart=/bin/sleep 2
+# validity-suspend.service stopped the driver before sleep and created a flag that keeps it from
+# starting (see python3-validity.service). Create the flag here too, in case that unit didn't run.
+# Then stop any driver still running: it would hold a dead USB handle. While the flag exists
+# nothing can start the driver, so this stop can't be cancelled. If a driver had to be stopped,
+# give the sensor 2 s after its reset; normally validity-suspend already stopped it, so skip the
+# wait. Then remove the flag and start the driver once. Fingerprint calls made meanwhile wait in
+# open-fprintd. $$ is systemd's escape for a literal $.
+ExecStart=/bin/mkdir -p /run/python-validity
+ExecStart=/bin/touch /run/python-validity/sleeping
+ExecStart=/bin/sh -c 'stopped=0; for i in 1 2 3 4 5 6 7 8 9 10; do case $$(systemctl show -P ActiveState python3-validity.service) in inactive|failed) if [ $$stopped = 1 ]; then sleep 2; fi; exit 0;; esac; systemctl stop python3-validity.service; stopped=1; sleep 1; done; exit 1'
+ExecStart=/bin/rm -f /run/python-validity/sleeping
 ExecStart=/bin/systemctl start python3-validity.service
+# Never leave the flag behind, even if a step above failed.
+ExecStopPost=/bin/rm -f /run/python-validity/sleeping
 
 [Install]
 WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

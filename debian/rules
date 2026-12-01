@@ -9,6 +9,8 @@ override_dh_installsystemd:
 	dh_installsystemd --name=python3-validity
 	# Oneshot run by the suspend targets; starting it at install would only restart the driver.
 	dh_installsystemd --name=validity-resume --no-start
+	# Same for the unit that stops the driver before sleep: starting it at install would stop the driver.
+	dh_installsystemd --name=validity-suspend --no-start
 
 execute_after_dh_install:
 	install -D -m 644 debian/open-fprintd-no-debug.conf \

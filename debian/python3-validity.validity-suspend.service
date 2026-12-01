@@ -1,0 +1,21 @@
+[Unit]
+Description=Stop python-validity before sleep
+# sleep.target is reached before systemd-suspend.service (and the other sleep services) start.
+# suspend.target etc. are only reached after the system wakes, so ordering before them is too late.
+Before=sleep.target
+
+[Service]
+Type=oneshot
+# A driver left running across sleep holds a dead USB handle at wake, and calls open-fprintd
+# forwards to it fail: the lock screen's fingerprint login then ends at once and GNOME offers only
+# the password. With no driver registered, open-fprintd holds ListEnrolledFingers, pam_fprintd's
+# first device call, until the driver started at wake registers.
+# Stopping the driver resets the sensor on USB, and the udev rule then starts the driver again,
+# which cancels the stop job. The flag makes that start a no-op (see python3-validity.service), so
+# retry until the driver is really inactive. $$ is systemd's escape for a literal $.
+ExecStart=/bin/mkdir -p /run/python-validity
+ExecStart=/bin/touch /run/python-validity/sleeping
+ExecStart=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do case $$(systemctl show -P ActiveState python3-validity.service) in inactive|failed) exit 0;; esac; systemctl stop python3-validity.service; sleep 1; done; exit 1'
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
